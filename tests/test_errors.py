@@ -1,8 +1,9 @@
 import unittest
 
-from core import JobState
+from core import JobState, Registry
 from core.errors import UnknownOperation
-from tests.helpers import CrashingTool, make_env
+from core.tools._common import MAX_FILE_BYTES
+from tests.helpers import CountingTool, CrashingTool, make_env
 
 
 class UnknownOperationAndBadParams(unittest.TestCase):
@@ -70,6 +71,44 @@ class UnknownOperationAndBadParams(unittest.TestCase):
         job = d.execute("extract_text", {"fileId": file_id})
 
         self.assertEqual((job.state, job.error["code"]), (JobState.FAILED, "TOOL_TIMEOUT"))
+
+    def test_extract_text_at_file_size_boundary_accepts_only_within_limit(self):
+        for size in (MAX_FILE_BYTES, MAX_FILE_BYTES + 1):
+            with self.subTest(size=size):
+                dispatcher, _, files = make_env()
+                content = b"a" * size
+                file_id = files.put("source.txt", content)
+
+                job = dispatcher.execute("extract_text", {"fileId": file_id})
+
+                if size == MAX_FILE_BYTES:
+                    self.assertEqual(job.state, JobState.SUCCEEDED)
+                    output_id = job.result["output_file_id"]
+                    self.assertNotEqual(output_id, file_id)
+                    self.assertEqual(files.get(output_id).content, content)
+                else:
+                    self.assertEqual(job.state, JobState.FAILED)
+                    self.assertEqual((job.error["code"], job.error["field"]),
+                                     ("INVALID_INPUT", "fileId"))
+                    self.assertIsNone(job.result)
+
+    def test_execute_when_tool_returns_wrong_type_fails_job(self):
+        class WrongResultTool(CountingTool):
+            def execute(self, input, context):
+                return {"data": {}}
+
+        registry = Registry()
+        tool = WrongResultTool()
+        registry.register(tool)
+        dispatcher, _, _ = make_env(registry)
+
+        with self.assertLogs("core.dispatcher", level="ERROR") as logs:
+            job = dispatcher.execute(tool.name, {})
+
+        self.assertEqual(job.state, JobState.FAILED)
+        self.assertEqual(job.error, {"code": "TOOL_INTERNAL_ERROR", "message": "internal tool error"})
+        self.assertIsNone(job.result)
+        self.assertIn("non-ToolResult", "\n".join(logs.output))
 
     def test_execute_when_tool_crashes_fails_job_without_internal_details(self):
         from core import build_default_registry

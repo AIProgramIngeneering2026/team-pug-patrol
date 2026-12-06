@@ -34,6 +34,17 @@ python -m service --db jobs.sqlite3 --port 8080
 python -m unittest discover -s tests -t .
 ```
 
+Покрытие строк и ветвей в `core` и `service` (минимум 80%):
+
+```bash
+python -m pip install coverage==7.10.7
+python -m coverage run --branch --source=core,service -m unittest discover -s tests -t .
+python -m coverage report -m --fail-under=80
+```
+
+GitHub Actions выполняет эти команды для каждого PR. Для `main` в правилах
+репозитория требуется обязательная проверка `Tests and coverage` от GitHub Actions.
+
 Команда запускает модульные тесты и проверки через HTTP с временной SQLite-базой, включая перезапуск, миграции, конкурентный повтор и откат транзакции.
 
 ## Состав
