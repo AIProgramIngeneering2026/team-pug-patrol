@@ -3,7 +3,7 @@ import itertools
 import threading
 import unittest
 
-from core import ALLOWED_TRANSITIONS, JobState, Registry
+from core import JobState, Registry
 from core.errors import InvalidStateTransition, OperationNotSupported
 from tests.helpers import CountingTool, job_in_state, make_env
 
@@ -162,23 +162,44 @@ class Z6_RepeatOfSuccess(unittest.TestCase):
 
 
 class ForbiddenTransitionsExhaustive(unittest.TestCase):
-    """Все пары состояний: запрещённая пара -> явная ошибка, состояние не меняется."""
+    """Матрица ожидаемых переходов из диаграммы жизненного цикла."""
 
-    def test_all_forbidden_pairs(self):
+    ALLOWED_BY_CONTRACT = {
+        (JobState.CREATED, JobState.RUNNING),
+        (JobState.CREATED, JobState.REJECTED),
+        (JobState.RUNNING, JobState.SUCCEEDED),
+        (JobState.RUNNING, JobState.FAILED),
+    }
+
+    def test_transition_when_forbidden_preserves_snapshot(self):
         for src, dst in itertools.product(JobState, JobState):
-            if dst in ALLOWED_TRANSITIONS[src]:
+            if (src, dst) in self.ALLOWED_BY_CONTRACT:
                 continue
             with self.subTest(src=src.value, dst=dst.value):
                 job = job_in_state(src)
-                before = job.history
-                with self.assertRaises(InvalidStateTransition):
-                    job.transition_to(dst, result={}, error={})
-                self.assertEqual((job.state, job.history), (src, before))
+                before = (job.state, job.history, job.result, job.error)
 
-    def test_allowed_pairs_exactly_as_diagram(self):
-        allowed = {(s.value, t.value) for s, ts in ALLOWED_TRANSITIONS.items() for t in ts}
-        self.assertEqual(allowed, {("created", "running"), ("created", "rejected"),
-                                   ("running", "succeeded"), ("running", "failed")})
+                with self.assertRaises(InvalidStateTransition) as caught:
+                    job.transition_to(dst, result={}, error={})
+
+                self.assertEqual(caught.exception.code, "INVALID_STATE_TRANSITION")
+                self.assertEqual((job.state, job.history, job.result, job.error), before)
+
+    def test_transition_when_allowed_records_state_and_payload(self):
+        result = {"data": {"words": 2}}
+        error = {"code": "INVALID_INPUT", "message": "Test error"}
+        for src, dst in sorted(self.ALLOWED_BY_CONTRACT):
+            with self.subTest(src=src.value, dst=dst.value):
+                job = job_in_state(src)
+                previous_history = job.history
+
+                job.transition_to(dst, result=result, error=error)
+
+                self.assertEqual(job.state, dst)
+                self.assertEqual(job.history, previous_history + ((src, dst),))
+                self.assertEqual(job.result, result if dst is JobState.SUCCEEDED else None)
+                self.assertEqual(job.error, error if dst in (JobState.FAILED, JobState.REJECTED)
+                                 else None)
 
     def test_state_cannot_be_assigned_from_outside(self):
         job = job_in_state(JobState.CREATED)
