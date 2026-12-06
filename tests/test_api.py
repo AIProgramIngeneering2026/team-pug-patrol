@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from service.api import make_server
 from service.contract import openapi
-from service.storage import transaction
+from service.storage import migrate, transaction
 
 
 class ApiTests(unittest.TestCase):
@@ -128,6 +128,20 @@ class ApiTests(unittest.TestCase):
         self.assert_error(self.create(file_id, "calculate_statistics"), 409, "IDEMPOTENCY_KEY_REUSED")
         self.assert_error(self.create(file_id, "unknown"), 409, "IDEMPOTENCY_KEY_REUSED")
 
+    def test_create_with_existing_key_returns_original_job_or_conflict(self):
+        source_id = self.upload()
+        other_id = self.upload()
+        first_status, original = self.create(source_id)
+        self.assertEqual(first_status, 201)
+
+        replay = self.create(source_id)
+        conflict = self.create(other_id)
+        page = self.request("GET", "/jobs")
+
+        self.assertEqual(replay, (200, original))
+        self.assert_error(conflict, 409, "IDEMPOTENCY_KEY_REUSED")
+        self.assertEqual(page, (200, {"items": [original], "limit": 20, "offset": 0}))
+
     def test_completion_write_failure_rolls_back_job_result_and_file(self):
         file_id = self.upload()
         with transaction(self.database, write=True) as db:
@@ -164,3 +178,22 @@ class ContractTests(unittest.TestCase):
     def test_committed_openapi_matches_routes_and_schemas(self):
         path = Path(__file__).resolve().parents[1] / "docs/api/openapi.yaml"
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), openapi())
+
+
+class MigrationTests(unittest.TestCase):
+    def test_migrate_when_database_is_empty_creates_and_versions_schema(self):
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "empty.sqlite3"
+            with transaction(database) as db:
+                self.assertEqual(db.execute("SELECT name FROM sqlite_master").fetchall(), [])
+
+            migrate(database)
+            migrate(database)
+
+            with transaction(database) as db:
+                tables = {row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )}
+                versions = [row[0] for row in db.execute("SELECT version FROM schema_migrations")]
+            self.assertTrue({"files", "jobs", "schema_migrations"}.issubset(tables))
+            self.assertEqual(versions, [1])
