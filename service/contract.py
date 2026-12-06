@@ -101,8 +101,9 @@ def openapi():
                 "content": {media: {"schema": schema}},
             }
         for status in (*errors, 500):
+            # Python versions use different reason phrases for status 413.
             responses[str(status)] = {
-                "description": HTTPStatus(status).phrase,
+                "description": "Content Too Large" if status == 413 else HTTPStatus(status).phrase,
                 "content": {JSON: {"schema": ref("Error")}},
             }
         spec = {"operationId": operation, "parameters": parameters, "responses": responses}
