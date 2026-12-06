@@ -13,6 +13,9 @@ OFFSET = {"type": "integer", "minimum": 0, "maximum": 2**63 - 1, "default": 0}
 JSON = "application/json"
 BINARY = "application/octet-stream"
 
+# Keep OpenAPI descriptions stable across Python versions.
+OPENAPI_STATUS_DESCRIPTIONS = {413: "Content Too Large", 422: "Unprocessable Content"}
+
 
 def obj(properties, required=(), **options):
     schema = {"type": "object", "properties": properties, **options}
@@ -101,9 +104,8 @@ def openapi():
                 "content": {media: {"schema": schema}},
             }
         for status in (*errors, 500):
-            # Python versions use different reason phrases for status 413.
             responses[str(status)] = {
-                "description": "Content Too Large" if status == 413 else HTTPStatus(status).phrase,
+                "description": OPENAPI_STATUS_DESCRIPTIONS.get(status, HTTPStatus(status).phrase),
                 "content": {JSON: {"schema": ref("Error")}},
             }
         spec = {"operationId": operation, "parameters": parameters, "responses": responses}
