@@ -28,6 +28,15 @@ python -m service --db jobs.sqlite3 --port 8080
 
 Машиночитаемый [контракт OpenAPI](docs/api/openapi.yaml) генерируется из маршрутов и схем, используемых HTTP-сервисом. Команда обновления — `python -m service.contract`.
 
+## Внешнее преобразование Markdown
+
+Для внешнего преобразования Markdown в HTML запустите
+`python -m service --markdown-url`. Этот режим отправляет содержимое Markdown
+в GitHub Markdown API. Для подмены поставщика передайте полный URL после флага.
+Загрузите файл с расширением `.md` и создайте Job с `operations: ["convert_format"]`
+и `outputFormat: "html"`. Внешний режим принимает непустой Markdown до 400 000 байт.
+Контракт поставщика и регрессионный сценарий описаны в [docs/markdown-integration.md](docs/markdown-integration.md).
+
 ## Запуск тестов — одна команда
 
 ```bash

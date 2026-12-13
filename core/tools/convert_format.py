@@ -19,12 +19,20 @@ class ConvertFormatTool(Tool):
         "properties": {"fileId": {"type": "string"}, "targetFormat": {"type": "string"}},
     }
 
+    def __init__(self, markdown_renderer=None):
+        self._markdown_renderer = markdown_renderer
+
     def execute(self, input: dict, context: ToolContext) -> ToolResult:
         target = input["targetFormat"]
         if target not in TARGETS:
             raise InvalidInput("targetFormat", f"targetFormat must be one of {sorted(TARGETS)}")
         stored = load(context.file_storage, input["fileId"], "fileId")
         source = extension(stored.name)
+        if (source, target) == ("md", "html") and self._markdown_renderer is not None:
+            text = decode_utf8(stored, "fileId")
+            output = self._markdown_renderer(text.encode("utf-8"), context)
+            out_id = context.file_storage.put(stored.name.rsplit(".", 1)[0] + ".html", output)
+            return ToolResult(out_id, {"format": target})
         if (source, target) not in IMPLEMENTED:
             raise UnsupportedFormat(f"conversion {source or '?'} -> {target} is not supported",
                                     field="targetFormat")

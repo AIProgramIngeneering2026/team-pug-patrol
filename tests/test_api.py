@@ -13,7 +13,7 @@ from service.contract import openapi
 from service.storage import migrate, transaction
 
 
-class ApiTests(unittest.TestCase):
+class HttpTestCase(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -22,9 +22,12 @@ class ApiTests(unittest.TestCase):
         self.addCleanup(self.stop_server)
 
     def start_server(self):
-        self.server = make_server(self.database, port=0)
+        self.server = make_server(self.database, port=0, **self.server_options())
         self.worker = Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01})
         self.worker.start()
+
+    def server_options(self):
+        return {}
 
     def stop_server(self):
         self.server.shutdown()
@@ -62,6 +65,8 @@ class ApiTests(unittest.TestCase):
         self.assertIsInstance(body["message"], str)
         self.assertEqual(body["details"], {"field": field} if field else {})
 
+
+class ApiTests(HttpTestCase):
     def test_create_state_and_download_result_after_restart(self):
         file_id = self.upload()
         status, job = self.create(file_id)
