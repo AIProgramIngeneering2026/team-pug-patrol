@@ -59,7 +59,8 @@ class MarkdownTests(HttpTestCase):
 
         status, job = self.convert_markdown()
 
-        self.assertEqual((status, job["status"]), (201, "succeeded"))
+        self.assertEqual(status, 201, job)
+        self.assertEqual(job["status"], "succeeded")
         output = job["result"]["output_file_id"]
         self.assertEqual(self.request("GET", "/files/" + output), (200, b"<h1>Title</h1>"))
         self.assertEqual(self.provider.requests, [("/markdown/raw", b"# Title")] * 2)
@@ -83,7 +84,8 @@ class MarkdownTests(HttpTestCase):
 
         status, job = self.convert_markdown()
 
-        self.assertEqual((status, job["status"]), (201, "succeeded"))
+        self.assertEqual(status, 201, job)
+        self.assertEqual(job["status"], "succeeded")
         self.assertEqual(len(self.provider.requests), 2)
 
     def test_conversion_when_both_attempts_stall_stops_at_operation_deadline(self):

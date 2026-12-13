@@ -1,6 +1,7 @@
 """HTTP adapter for GitHub's raw Markdown rendering endpoint."""
 
 from concurrent.futures import Future
+from concurrent.futures import TimeoutError as FutureTimeout
 from html.parser import HTMLParser
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from socket import SHUT_RDWR
@@ -106,7 +107,7 @@ class MarkdownRenderer:
         Thread(target=exchange, daemon=True).start()
         try:
             return result.result(timeout=timeout)
-        except TimeoutError:
+        except FutureTimeout:
             cancelled.set()
             for sock in sockets:
                 try:
