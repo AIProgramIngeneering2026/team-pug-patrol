@@ -39,6 +39,10 @@ python -m service --db jobs.sqlite3 --port 8080
 
 ## Запуск тестов — одна команда
 
+Проверки внешней интеграции можно запустить отдельно командой `python -m unittest tests.test_markdown`.
+Они используют локальный HTTP fake и входят в полный прогон GitHub Actions.
+
+
 ```bash
 python -m unittest discover -s tests -t .
 ```
