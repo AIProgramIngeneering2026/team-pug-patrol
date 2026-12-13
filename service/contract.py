@@ -72,11 +72,11 @@ JOB_ID = param("path", "jobId", {**STRING, "format": "uuid"})
 ROUTES = (
     ("POST", "/jobs", "createJob", [param("header", "Idempotency-Key", KEY)],
      (JSON, ref("CreateJobRequest"), JSON_LIMIT), {201: "Job", 200: "Job"},
-     (400, 409, 411, 413, 415, 422, 503, 504)),
+     (400, 409, 411, 413, 415, 422, 502, 503, 504)),
     ("GET", "/jobs", "listJobs",
      [param("query", "limit", LIMIT, False), param("query", "offset", OFFSET, False)],
      None, {200: "JobPage"}, (400,)),
-    ("GET", "/jobs/{jobId}", "getJob", [JOB_ID], None, {200: "Job"}, (400, 404, 422, 503, 504)),
+    ("GET", "/jobs/{jobId}", "getJob", [JOB_ID], None, {200: "Job"}, (400, 404, 422, 502, 503, 504)),
     ("DELETE", "/jobs/{jobId}", "cancelJob", [JOB_ID], None, {}, (400, 404, 409)),
     ("GET", "/tools", "listTools", [], None, {200: "Tools"}, ()),
     ("GET", "/tools/{toolName}", "getTool", [param("path", "toolName", STRING)],

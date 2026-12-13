@@ -15,11 +15,13 @@ from core.storage import FileNotInStorage
 from core.tools import CalculateStatisticsTool, ConvertFormatTool, ExtractTextTool
 
 from .contract import BINARY, CREATE, JSON, ROUTES
+from .markdown import MarkdownContractError, MarkdownRenderer, MarkdownUnavailable
 from .storage import SQLiteFileStorage, SQLiteJobRepository, migrate, transaction
 
 LOG = logging.getLogger(__name__)
 ERRORS = {cls.code: cls.http_status for cls in ToolError.__subclasses__()}
 ERRORS["SERVICE_RESTARTED"] = 503
+ERRORS.update({error.code: error.http_status for error in (MarkdownContractError, MarkdownUnavailable)})
 MESSAGES = {
     "INVALID_INPUT": "Invalid request parameters",
     "UNKNOWN_OPERATION": "Unknown operation",
@@ -32,6 +34,8 @@ MESSAGES = {
     "TOOL_TIMEOUT": "Tool deadline exceeded",
     "TOOL_INTERNAL_ERROR": "Internal tool error",
     "SERVICE_RESTARTED": "Job was interrupted by a service restart",
+    "MARKDOWN_RESPONSE_INVALID": "Markdown provider returned an invalid response",
+    "MARKDOWN_UNAVAILABLE": "Markdown provider is unavailable",
 }
 
 
@@ -300,9 +304,10 @@ def unique_object(pairs):
     return value
 
 
-def make_server(database, port=8080):
+def make_server(database, port=8080, *, markdown_url=None):
     registry = Registry()
-    for tool in (ExtractTextTool(), CalculateStatisticsTool(), ConvertFormatTool()):
+    renderer = MarkdownRenderer(markdown_url) if markdown_url else None
+    for tool in (ExtractTextTool(), CalculateStatisticsTool(), ConvertFormatTool(renderer)):
         registry.register(tool)
     migrate(database)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
