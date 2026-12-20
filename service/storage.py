@@ -1,5 +1,5 @@
 """SQLite adapters implementing the storage protocols from core.storage."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -46,6 +46,27 @@ def migrate(database):
             if statement.strip():
                 raise ValueError(f"incomplete migration {path.name}")
             db.execute("INSERT INTO schema_migrations VALUES (?)", (version,))
+
+
+class SQLiteDatabase:
+    def __init__(self, path):
+        self.path = path
+
+    def transaction(self, *, write=False):
+        return transaction(self.path, write=write)
+
+    def migrate(self):
+        migrate(self.path)
+
+    def ready(self):
+        uri = Path(self.path).resolve().as_uri() + "?mode=ro"
+        try:
+            with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+                db.execute("SELECT id FROM jobs LIMIT 0")
+                db.execute("SELECT id FROM files LIMIT 0")
+        except sqlite3.Error:
+            return False
+        return True
 
 
 class SQLiteFileStorage:
@@ -122,9 +143,10 @@ class SQLiteJobRepository:
         return [self._load(row) for row in rows]
 
     def timestamps(self, job_id):
-        return tuple(self.db.execute(
+        row = self.db.execute(
             "SELECT created_at, updated_at FROM jobs WHERE id = ?", (job_id,)
-        ).fetchone())
+        ).fetchone()
+        return row["created_at"], row["updated_at"]
 
     def flush(self):
         for job, initial_history_length in self.loaded.values():

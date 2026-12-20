@@ -41,6 +41,8 @@ CREATE = obj({
                      "description": "Required for convert_format and disallowed for other tools."},
 }, ("fileId", "operations"), additionalProperties=False)
 SCHEMAS = {
+    "Liveness": obj({"status": {**STRING, "enum": ["alive"]}}, ("status",)),
+    "Readiness": obj({"status": {**STRING, "enum": ["ready"]}}, ("status",)),
     "CreateJobRequest": CREATE,
     "Error": obj({"code": STRING, "message": STRING, "details": OBJECT},
                  ("code", "message", "details"), additionalProperties=False),
@@ -70,6 +72,8 @@ def param(location, name, schema, required=True):
 JOB_ID = param("path", "jobId", {**STRING, "format": "uuid"})
 # method, path, operation, parameters, request media/schema/limit, successful responses, error statuses
 ROUTES = (
+    ("GET", "/health/live", "liveness", [], None, {200: "Liveness"}, ()),
+    ("GET", "/health/ready", "readiness", [], None, {200: "Readiness"}, (503,)),
     ("POST", "/jobs", "createJob", [param("header", "Idempotency-Key", KEY)],
      (JSON, ref("CreateJobRequest"), JSON_LIMIT), {201: "Job", 200: "Job"},
      (400, 409, 411, 413, 415, 422, 502, 503, 504)),
