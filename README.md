@@ -39,6 +39,9 @@ python -m service --db jobs.sqlite3 --port 8080
 
 ## Запуск тестов — одна команда
 
+Формат событий Job, связь запросов по `X-Correlation-ID` и пример диагностики
+сбоя поставщика описаны в [docs/diagnostics.md](docs/diagnostics.md).
+
 Проверки внешней интеграции можно запустить отдельно командой `python -m unittest tests.test_markdown`.
 Они используют локальный HTTP fake и входят в полный прогон GitHub Actions.
 

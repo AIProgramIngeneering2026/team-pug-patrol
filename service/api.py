@@ -5,10 +5,11 @@ import json
 import logging
 import re
 from urllib.parse import parse_qs, unquote, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from core.dispatcher import Dispatcher
 from core.errors import CoreError, IdempotencyConflict, InvalidInput, ToolError
+from core.events import emit
 from core.job import JobState
 from core.registry import Registry
 from core.storage import FileNotInStorage
@@ -100,11 +101,13 @@ ROUTING = [(route_pattern(route[1]), route) for route in ROUTES]
 
 
 class Pipeline:
-    def __init__(self, db, registry):
+    def __init__(self, db, registry, *, correlation_id=None):
         self.jobs = SQLiteJobRepository(db)
         self.files = SQLiteFileStorage(db)
         self.registry = registry
-        self.dispatcher = Dispatcher(registry, self.jobs, self.files)
+        self.dispatcher = Dispatcher(registry, self.jobs, self.files,
+                                     correlation_id=correlation_id)
+        self.job_id = None
 
     def _view(self, job):
         created, updated = self.jobs.timestamps(job.id)
@@ -116,6 +119,7 @@ class Pipeline:
         return data
 
     def _job_response(self, job, status):
+        self.job_id = job.id
         if job.error:
             code = job.error["code"]
             failure = core_error(code, ERRORS.get(code, 500), job.error.get("field"))
@@ -130,12 +134,14 @@ class Pipeline:
         if "outputFormat" in body:
             params["targetFormat"] = body["outputFormat"]
         if prior is not None:
+            self.job_id = prior.id
             if (prior.operation, prior.params) != (operation, params):
                 raise IdempotencyConflict()
             return self._job_response(prior, 200)
         if operation != "convert_format" and "outputFormat" in body:
             raise InvalidInput("outputFormat", "Invalid request parameters")
         job = self.dispatcher.execute(operation, params, key)
+        self.job_id = job.id
         self.jobs.flush()
         return self._job_response(job, 201)
 
@@ -144,10 +150,12 @@ class Pipeline:
         return 200, {"items": [self._view(job) for job in jobs], **args}
 
     def getJob(self, args, body):
-        return self._job_response(self.jobs.get(UUID(args["jobId"]).hex), 200)
+        self.job_id = UUID(args["jobId"]).hex
+        return self._job_response(self.jobs.get(self.job_id), 200)
 
     def cancelJob(self, args, body):
-        self.dispatcher.cancel(UUID(args["jobId"]).hex)
+        self.job_id = UUID(args["jobId"]).hex
+        self.dispatcher.cancel(self.job_id)
 
     def _tool_view(self, name):
         tool = self.registry.get(name)
@@ -180,15 +188,30 @@ DESCRIPTIONS = {
 
 
 class Handler(BaseHTTPRequestHandler):
+    def handle_one_request(self):
+        self.correlation_id = uuid4().hex
+        self.job_id = None
+        self.operation = None
+        super().handle_one_request()
+
+    def log_message(self, format, *args):
+        # The default access log includes the raw request target.
+        pass
+
     def _send(self, status, payload):
         binary = isinstance(payload, bytes)
         data = payload if binary else json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", BINARY if binary else JSON)
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Correlation-ID", self.correlation_id)
         self.send_header("X-Content-Type-Options", "nosniff")
         if binary:
             self.send_header("Content-Disposition", "attachment")
+        level = logging.ERROR if status >= 500 else logging.INFO
+        emit(LOG, "http.response", level=level, correlation_id=self.correlation_id,
+             job_id=self.job_id, route=self.operation, status=status,
+             error_code=payload.get("code") if status >= 400 else None)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)
@@ -267,14 +290,18 @@ class Handler(BaseHTTPRequestHandler):
             allowed.append(method)
             if self.command != method:
                 continue
+            self.operation = operation
             try:
                 arguments = self._arguments(parameters, matched.groupdict(), query)
             except InvalidInput as exc:
                 raise core_error(exc.code, 400, exc.field) from None
             body = self._body(body_spec)
             with transaction(self.server.database, write=method == "POST") as db:
-                pipeline = Pipeline(db, self.server.registry)
-                return getattr(pipeline, operation)(arguments, body)
+                pipeline = Pipeline(db, self.server.registry, correlation_id=self.correlation_id)
+                try:
+                    return getattr(pipeline, operation)(arguments, body)
+                finally:
+                    self.job_id = pipeline.job_id
         if allowed:
             raise ApiError(405, "METHOD_NOT_ALLOWED", "Method not allowed")
         raise ApiError(404, "NOT_FOUND", "Route not found")
@@ -288,7 +315,6 @@ class Handler(BaseHTTPRequestHandler):
             status = exc.http_status
             payload = core_error(exc.code, status, exc.field).body
         except Exception:
-            LOG.exception("HTTP request failed")
             status, payload = 500, error_body("INTERNAL_ERROR", "Internal server error")
         self._send(status, payload)
 

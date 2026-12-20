@@ -36,6 +36,15 @@
                   "$ref": "#/components/schemas/Job"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "200": {
@@ -44,6 +53,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -56,6 +74,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "409": {
@@ -64,6 +91,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -76,6 +112,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "413": {
@@ -84,6 +129,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -96,6 +150,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "422": {
@@ -104,6 +167,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -116,6 +188,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "503": {
@@ -124,6 +205,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -136,6 +226,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -144,6 +243,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -196,6 +304,15 @@
                   "$ref": "#/components/schemas/JobPage"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "400": {
@@ -206,6 +323,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -214,6 +340,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -244,6 +379,15 @@
                   "$ref": "#/components/schemas/Job"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "400": {
@@ -252,6 +396,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -264,6 +417,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "422": {
@@ -272,6 +434,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -284,6 +455,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "503": {
@@ -292,6 +472,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -304,6 +493,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -312,6 +510,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -340,6 +547,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "404": {
@@ -348,6 +564,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -360,6 +585,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -368,6 +602,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -388,6 +631,15 @@
                   "$ref": "#/components/schemas/Tools"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -396,6 +648,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -425,6 +686,15 @@
                   "$ref": "#/components/schemas/Tool"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "404": {
@@ -435,6 +705,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -443,6 +722,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -473,6 +761,15 @@
                   "$ref": "#/components/schemas/UploadedFile"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "400": {
@@ -481,6 +778,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -493,6 +799,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "413": {
@@ -501,6 +816,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -513,6 +837,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -521,6 +854,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -564,6 +906,15 @@
                   "format": "binary"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "400": {
@@ -572,6 +923,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }
@@ -584,6 +944,15 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
             }
           },
           "500": {
@@ -592,6 +961,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Server-generated identifier for this HTTP request",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
                 }
               }
             }

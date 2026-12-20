@@ -108,6 +108,13 @@ def openapi():
                 "description": OPENAPI_STATUS_DESCRIPTIONS.get(status, HTTPStatus(status).phrase),
                 "content": {JSON: {"schema": ref("Error")}},
             }
+        for response in responses.values():
+            response["headers"] = {
+                "X-Correlation-ID": {
+                    "description": "Server-generated identifier for this HTTP request",
+                    "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+                },
+            }
         spec = {"operationId": operation, "parameters": parameters, "responses": responses}
         if body:
             media, schema, max_bytes = body

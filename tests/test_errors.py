@@ -108,7 +108,7 @@ class UnknownOperationAndBadParams(unittest.TestCase):
         self.assertEqual(job.state, JobState.FAILED)
         self.assertEqual(job.error, {"code": "TOOL_INTERNAL_ERROR", "message": "internal tool error"})
         self.assertIsNone(job.result)
-        self.assertIn("non-ToolResult", "\n".join(logs.output))
+        self.assertEqual(logs.records[0].event_fields["error_code"], "TOOL_INTERNAL_ERROR")
 
     def test_execute_when_tool_crashes_fails_job_without_internal_details(self):
         from core import build_default_registry

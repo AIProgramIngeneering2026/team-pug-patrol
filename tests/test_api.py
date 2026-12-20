@@ -35,6 +35,10 @@ class HttpTestCase(unittest.TestCase):
         self.server.server_close()
 
     def request(self, method, path, body=None, headers=None):
+        status, data, _ = self.request_with_headers(method, path, body, headers)
+        return status, data
+
+    def request_with_headers(self, method, path, body=None, headers=None):
         connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:
             connection.request(method, path, body=body, headers=headers or {})
@@ -42,7 +46,7 @@ class HttpTestCase(unittest.TestCase):
             data = response.read()
             if response.getheader("Content-Type") == "application/json":
                 data = json.loads(data)
-            return response.status, data
+            return response.status, data, response.headers
         finally:
             connection.close()
 
