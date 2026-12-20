@@ -71,7 +71,7 @@ def wait_ready(base):
         try:
             if request(base, "/health/ready") == (200, {"status": "ready"}):
                 return
-        except (URLError, TimeoutError):
+        except (URLError, ConnectionError, TimeoutError):
             pass
         sleep(0.5)
     raise RuntimeError("The application did not become ready")
