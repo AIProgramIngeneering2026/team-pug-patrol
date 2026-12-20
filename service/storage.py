@@ -18,6 +18,7 @@ def transaction(database, *, write=False):
     db = sqlite3.connect(database)
     db.row_factory = sqlite3.Row
     try:
+        db.execute("PRAGMA foreign_keys = ON")
         with db:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db
