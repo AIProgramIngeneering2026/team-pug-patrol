@@ -18,6 +18,7 @@ class Reply:
 class MarkdownFake:
     def __init__(self):
         self.requests = []
+        self.correlation_ids = []
         self.replies = deque()
         self.fallback = Reply()
         self.release = Event()
@@ -30,6 +31,7 @@ class MarkdownFake:
                 body = self.rfile.read(length)
                 with fake.lock:
                     fake.requests.append((self.path, body))
+                    fake.correlation_ids.append(self.headers.get("X-Correlation-ID"))
                     reply = fake.replies.popleft() if fake.replies else fake.fallback
                 if reply.stall:
                     fake.release.wait(timeout=10)

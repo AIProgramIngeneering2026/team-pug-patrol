@@ -4,12 +4,14 @@ from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FutureTimeout
 from html.parser import HTMLParser
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
+import logging
 from socket import SHUT_RDWR
 from threading import Event, Thread
 from time import monotonic
 from urllib.parse import urlsplit
 
 from core.errors import InvalidInput, ToolError, ToolTimeout
+from core.events import emit
 
 GITHUB_MARKDOWN_URL = "https://api.github.com/markdown/raw"
 MAX_INPUT_BYTES = 400_000
@@ -34,6 +36,10 @@ class MarkdownUnavailable(MarkdownGatewayError):
 
 class RetryableMarkdownFailure(MarkdownUnavailable):
     """Provider or connection failure eligible for a bounded retry."""
+
+    def __init__(self, upstream_status=None):
+        super().__init__()
+        self.upstream_status = upstream_status
 
 
 class HtmlFragment(HTMLParser):
@@ -67,8 +73,13 @@ class MarkdownRenderer:
             if remaining <= 0:
                 raise ToolTimeout()
             try:
-                body = self._attempt(markdown, min(ATTEMPT_TIMEOUT, remaining))
-            except (ToolTimeout, RetryableMarkdownFailure):
+                body = self._attempt(markdown, min(ATTEMPT_TIMEOUT, remaining),
+                                     context.correlation_id)
+            except (ToolTimeout, RetryableMarkdownFailure) as error:
+                emit(context.logger, "markdown.attempt_failed", level=logging.WARNING,
+                     job_id=context.job_id, operation="convert_format",
+                     correlation_id=context.correlation_id, attempt=attempt + 1,
+                     error_code=error.code, upstream_status=getattr(error, "upstream_status", None))
                 if monotonic() >= deadline:
                     raise ToolTimeout() from None
                 if attempt + 1 == MAX_ATTEMPTS:
@@ -79,7 +90,7 @@ class MarkdownRenderer:
                     raise ToolTimeout()
                 return body
 
-    def _attempt(self, markdown, timeout):
+    def _attempt(self, markdown, timeout, correlation_id):
         connection = self.connection_type(self.host, self.port, timeout=timeout)
         result = Future()
         cancelled = Event()
@@ -91,7 +102,7 @@ class MarkdownRenderer:
                 sockets.append(connection.sock)
                 if cancelled.is_set():
                     return
-                result.set_result(self._read_response(connection, markdown))
+                result.set_result(self._read_response(connection, markdown, correlation_id))
             except TimeoutError:
                 result.set_exception(ToolTimeout())
             except ConnectionError:
@@ -116,15 +127,18 @@ class MarkdownRenderer:
                     pass
             raise ToolTimeout() from None
 
-    def _read_response(self, connection, markdown):
-        connection.request("POST", self.path, markdown, {
+    def _read_response(self, connection, markdown, correlation_id):
+        headers = {
             "Content-Type": "text/plain; charset=utf-8",
             "Accept": "text/html",
             "User-Agent": "team-pug-patrol",
-        })
+        }
+        if correlation_id is not None:
+            headers["X-Correlation-ID"] = correlation_id
+        connection.request("POST", self.path, markdown, headers)
         with connection.getresponse() as response:
             if response.status in RETRYABLE_STATUSES:
-                raise RetryableMarkdownFailure()
+                raise RetryableMarkdownFailure(response.status)
             expected_length = response.length
             body = response.read(MAX_HTML_BYTES + 1)
             media_types = response.headers.get_all("Content-Type", [])

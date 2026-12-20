@@ -30,6 +30,7 @@ class ToolContext:
     logger: logging.Logger
     deadline: float  # по часам clock
     clock: Callable[[], float] = time.monotonic
+    correlation_id: str | None = None
 
     def check_deadline(self) -> None:
         if self.clock() >= self.deadline:
