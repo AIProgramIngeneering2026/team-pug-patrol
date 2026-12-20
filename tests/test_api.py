@@ -176,7 +176,7 @@ class ApiTests(HttpTestCase):
 
     def test_migrations_apply_to_empty_database(self):
         with transaction(self.database) as db:
-            self.assertEqual([row[0] for row in db.execute("SELECT version FROM schema_migrations")], [1])
+            self.assertEqual([row[0] for row in db.execute("SELECT version FROM schema_migrations")], [1, 2])
             for table in ("files", "jobs"):
                 self.assertIsNotNone(db.execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
@@ -205,4 +205,4 @@ class MigrationTests(unittest.TestCase):
                 )}
                 versions = [row[0] for row in db.execute("SELECT version FROM schema_migrations")]
             self.assertTrue({"files", "jobs", "schema_migrations"}.issubset(tables))
-            self.assertEqual(versions, [1])
+            self.assertEqual(versions, [1, 2])

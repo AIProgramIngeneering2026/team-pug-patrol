@@ -7,6 +7,7 @@ import re
 from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import UUID, uuid4
 
+from core.advice import AdviceAnalyzer
 from core.dispatcher import Dispatcher
 from core.errors import CoreError, IdempotencyConflict, InvalidInput, ToolError
 from core.events import emit
@@ -15,7 +16,8 @@ from core.registry import Registry
 from core.storage import FileNotInStorage
 from core.tools import CalculateStatisticsTool, ConvertFormatTool, ExtractTextTool
 
-from .contract import BINARY, CREATE, JSON, ROUTES
+from .advice_storage import AdviceNotFound, AdviceRepository
+from .contract import BINARY, JSON, ROUTES, SCHEMAS
 from .markdown import MarkdownContractError, MarkdownRenderer, MarkdownUnavailable
 from .storage import SQLiteDatabase, SQLiteFileStorage, SQLiteJobRepository
 
@@ -37,6 +39,12 @@ MESSAGES = {
     "SERVICE_RESTARTED": "Job was interrupted by a service restart",
     "MARKDOWN_RESPONSE_INVALID": "Markdown provider returned an invalid response",
     "MARKDOWN_UNAVAILABLE": "Markdown provider is unavailable",
+    "ADVICE_NOT_FOUND": "Advice not found for this job",
+    "ADVICE_DECISION_CONFLICT": "The advice already has a different decision",
+    "ADVICE_NOT_APPLICABLE": "Advice is available for conversion jobs",
+    "ADVICE_JOB_NOT_FINISHED": "Job has not finished",
+    "ADVICE_RESPONSE_INVALID": "Advisor returned an invalid response",
+    "ADVICE_UNAVAILABLE": "Advisor is unavailable",
 }
 
 
@@ -78,6 +86,8 @@ def validate(value, schema, field):
         if not schema["minimum"] <= value <= schema["maximum"]:
             raise InvalidInput(field, "Invalid request parameters")
     else:
+        if not schema.get("minLength", 0) <= len(value) <= schema.get("maxLength", len(value)):
+            raise InvalidInput(field, "Invalid request parameters")
         if "pattern" in schema and not re.fullmatch(schema["pattern"], value):
             raise InvalidInput(field, "Invalid request parameters")
         if "enum" in schema and value not in schema["enum"]:
@@ -101,7 +111,10 @@ ROUTING = [(route_pattern(route[1]), route) for route in ROUTES]
 
 
 class Pipeline:
-    def __init__(self, db, registry, *, correlation_id=None):
+    def __init__(self, db, registry, *, correlation_id=None, advisor=None):
+        self.advisor = advisor
+        self.advice = AdviceRepository(db)
+        self.advice_id = None
         self.jobs = SQLiteJobRepository(db)
         self.files = SQLiteFileStorage(db)
         self.registry = registry
@@ -157,6 +170,35 @@ class Pipeline:
         self.job_id = UUID(args["jobId"]).hex
         self.dispatcher.cancel(self.job_id)
 
+    def _advice_job(self, args):
+        self.job_id = UUID(args["jobId"]).hex
+        return self.jobs.get(self.job_id)
+
+    def createAdvice(self, args, body):
+        job = self._advice_job(args)
+        prior = self.advice.find(job.id)
+        if prior is not None:
+            self.advice_id = prior["id"]
+            return 200, prior
+        advice = self.advice.create(job.id, self.advisor.propose(job))
+        self.advice_id = advice["id"]
+        return 201, advice
+
+    def getAdvice(self, args, body):
+        job = self._advice_job(args)
+        advice = self.advice.find(job.id)
+        if advice is None:
+            raise AdviceNotFound()
+        self.advice_id = advice["id"]
+        return 200, advice
+
+    def decideAdvice(self, args, body):
+        _, advice = self.getAdvice(args, body)
+        if advice["id"] != str(UUID(args["adviceId"])):
+            self.advice_id = None
+            raise AdviceNotFound()
+        return 200, self.advice.decide(advice, body["choice"], body["comment"])
+
     def _tool_view(self, name):
         tool = self.registry.get(name)
         return {"name": name, "description": DESCRIPTIONS[name], "inputSchema": tool.input_schema}
@@ -192,6 +234,7 @@ class Handler(BaseHTTPRequestHandler):
         self.correlation_id = uuid4().hex
         self.job_id = None
         self.operation = None
+        self.advice_id = None
         super().handle_one_request()
 
     def log_message(self, format, *args):
@@ -210,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", "attachment")
         level = logging.ERROR if status >= 500 else logging.INFO
         emit(LOG, "http.response", level=level, correlation_id=self.correlation_id,
-             job_id=self.job_id, route=self.operation, status=status,
+             job_id=self.job_id, advice_id=self.advice_id, route=self.operation, status=status,
              error_code=payload.get("code") if status >= 400 else None)
         self.end_headers()
         if self.command != "HEAD":
@@ -251,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self, body_spec):
         if body_spec is None:
             return None
-        media, _, max_bytes = body_spec
+        media, schema_ref, max_bytes = body_spec
         if self.headers.get_content_type() != media or "Content-Type" not in self.headers:
             raise ApiError(415, "UNSUPPORTED_MEDIA_TYPE", f"Expected {media}")
         if self.headers.get("Transfer-Encoding") is not None:
@@ -273,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
             value = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object)
         except (ValueError, RecursionError):
             raise ApiError(400, "INVALID_JSON", "Expected a UTF-8 JSON object") from None
-        validate(value, CREATE, "body")
+        validate(value, SCHEMAS[schema_ref["$ref"].rsplit("/", 1)[-1]], "body")
         return value
 
     def _dispatch(self):
@@ -302,12 +345,14 @@ class Handler(BaseHTTPRequestHandler):
                 if self.server.database.ready():
                     return 200, {"status": "ready"}
                 raise ApiError(503, "DATABASE_UNAVAILABLE", "Database is unavailable")
-            with self.server.database.transaction(write=method == "POST") as db:
-                pipeline = Pipeline(db, self.server.registry, correlation_id=self.correlation_id)
+            with self.server.database.transaction(write=method in ("POST", "PUT")) as db:
+                pipeline = Pipeline(db, self.server.registry, correlation_id=self.correlation_id,
+                                    advisor=self.server.advisor)
                 try:
                     return getattr(pipeline, operation)(arguments, body)
                 finally:
                     self.job_id = pipeline.job_id
+                    self.advice_id = pipeline.advice_id
         if allowed:
             raise ApiError(405, "METHOD_NOT_ALLOWED", "Method not allowed")
         raise ApiError(404, "NOT_FOUND", "Route not found")
@@ -336,7 +381,7 @@ def unique_object(pairs):
     return value
 
 
-def make_server(database, port=8080, *, host="127.0.0.1", markdown_url=None):
+def make_server(database, port=8080, *, host="127.0.0.1", markdown_url=None, advisor=None):
     registry = Registry()
     renderer = MarkdownRenderer(markdown_url) if markdown_url else None
     for tool in (ExtractTextTool(), CalculateStatisticsTool(), ConvertFormatTool(renderer)):
@@ -359,4 +404,5 @@ def make_server(database, port=8080, *, host="127.0.0.1", markdown_url=None):
         raise
     server.database = database
     server.registry = registry
+    server.advisor = AdviceAnalyzer() if advisor is None else advisor
     return server

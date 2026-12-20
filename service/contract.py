@@ -1,6 +1,7 @@
 """Route metadata shared by the HTTP adapter and OpenAPI exporter."""
 import json
 
+from core.advice import ADVICE_ACTIONS
 from core.job import JobState
 from core.tools._common import MAX_FILE_BYTES
 
@@ -40,7 +41,32 @@ CREATE = obj({
     "outputFormat": {**STRING, "enum": ["txt", "pdf", "docx", "html"],
                      "description": "Required for convert_format and disallowed for other tools."},
 }, ("fileId", "operations"), additionalProperties=False)
+CHOICE = {**STRING, "enum": ["accept", "reject"]}
+COMMENT = {**STRING, "minLength": 1, "maxLength": 1000}
+DECISION_REQUEST = obj({"choice": CHOICE, "comment": COMMENT}, ("choice", "comment"),
+                       additionalProperties=False)
+UUID_SCHEMA = {**STRING, "format": "uuid"}
+DATE_TIME = {**STRING, "format": "date-time"}
 SCHEMAS = {
+    "DecisionRequest": DECISION_REQUEST,
+    "AdviceEvidence": obj({"field": {**STRING, "enum": ["job_status", "error_code"]},
+                          "value": STRING}, ("field", "value"), additionalProperties=False),
+    "AdviceProposal": obj({
+        "action": {**STRING, "enum": sorted(ADVICE_ACTIONS)},
+        "reason": {**STRING, "minLength": 1, "maxLength": 500},
+        "evidence": {"type": "array", "minItems": 1, "maxItems": 2, "items": ref("AdviceEvidence")},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    }, ("action", "reason", "evidence", "confidence"), additionalProperties=False),
+    "Advice": obj({
+        "id": UUID_SCHEMA,
+        "jobId": UUID_SCHEMA,
+        "createdAt": DATE_TIME,
+        "status": {**STRING, "enum": ["pending", "decided"]},
+        "proposal": ref("AdviceProposal"),
+        "decision": obj({"choice": CHOICE, "comment": COMMENT, "decidedAt": DATE_TIME},
+                        ("choice", "comment", "decidedAt"), nullable=True,
+                        additionalProperties=False),
+    }, ("id", "jobId", "createdAt", "status", "proposal", "decision"), additionalProperties=False),
     "Liveness": obj({"status": {**STRING, "enum": ["alive"]}}, ("status",)),
     "Readiness": obj({"status": {**STRING, "enum": ["ready"]}}, ("status",)),
     "CreateJobRequest": CREATE,
@@ -69,7 +95,8 @@ def param(location, name, schema, required=True):
     return {"in": location, "name": name, "required": required, "schema": schema}
 
 
-JOB_ID = param("path", "jobId", {**STRING, "format": "uuid"})
+JOB_ID = param("path", "jobId", UUID_SCHEMA)
+ADVICE_ID = param("path", "adviceId", UUID_SCHEMA)
 # method, path, operation, parameters, request media/schema/limit, successful responses, error statuses
 ROUTES = (
     ("GET", "/health/live", "liveness", [], None, {200: "Liveness"}, ()),
@@ -82,6 +109,13 @@ ROUTES = (
      None, {200: "JobPage"}, (400,)),
     ("GET", "/jobs/{jobId}", "getJob", [JOB_ID], None, {200: "Job"}, (400, 404, 422, 502, 503, 504)),
     ("DELETE", "/jobs/{jobId}", "cancelJob", [JOB_ID], None, {}, (400, 404, 409)),
+    ("POST", "/jobs/{jobId}/advice", "createAdvice", [JOB_ID], None,
+     {200: "Advice", 201: "Advice"}, (400, 404, 409, 502, 504)),
+    ("GET", "/jobs/{jobId}/advice", "getAdvice", [JOB_ID], None,
+     {200: "Advice"}, (400, 404)),
+    ("PUT", "/jobs/{jobId}/advice/{adviceId}/decision", "decideAdvice", [JOB_ID, ADVICE_ID],
+     (JSON, ref("DecisionRequest"), JSON_LIMIT), {200: "Advice"},
+     (400, 404, 409, 411, 413, 415, 422)),
     ("GET", "/tools", "listTools", [], None, {200: "Tools"}, ()),
     ("GET", "/tools/{toolName}", "getTool", [param("path", "toolName", STRING)],
      None, {200: "Tool"}, (404,)),

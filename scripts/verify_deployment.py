@@ -15,9 +15,9 @@ from uuid import uuid4
 from service.api import make_server
 
 
-def request(base, path, body=None, headers=None):
+def request(base, path, body=None, headers=None, *, method=None):
     try:
-        response = urlopen(Request(base + path, data=body, headers=headers or {}), timeout=5)
+        response = urlopen(Request(base + path, data=body, headers=headers or {}, method=method), timeout=5)
     except HTTPError as error:
         response = error
     with response:
@@ -50,7 +50,7 @@ def seed_sqlite(path):
                                  {"Content-Type": "application/octet-stream"})
         expect(status, 201)
         status, job = request(old, "/jobs", json.dumps({
-            "fileId": source["fileId"], "operations": ["extract_text"],
+            "fileId": source["fileId"], "operations": ["convert_format"], "outputFormat": "txt",
         }).encode(), {"Content-Type": "application/json", "Idempotency-Key": "migration-demo"})
         expect(status, 201)
         expect(job["status"], "succeeded")
@@ -71,7 +71,7 @@ def wait_ready(base):
         try:
             if request(base, "/health/ready") == (200, {"status": "ready"}):
                 return
-        except (URLError, TimeoutError):
+        except (URLError, ConnectionError, TimeoutError):
             pass
         sleep(0.5)
     raise RuntimeError("The application did not become ready")
@@ -119,6 +119,21 @@ def main():
             compose("cp", str(source), "app:/tmp/legacy.sqlite3")
             compose("exec", "-T", "app", "python", "-m", "service.import_sqlite", "/tmp/legacy.sqlite3")
             check_import(base, job)
+            advice_path = f"/jobs/{job['id']}/advice"
+            expect(request(base, advice_path)[0], 404)
+            status, advice = request(base, advice_path, b"")
+            expect(status, 201)
+            payload = b'{"choice":"accept","comment":"Verify result"}'
+            decision_path = advice_path + f"/{advice['id']}/decision"
+            headers = {"Content-Type": "application/json"}
+            status, decided = request(base, decision_path, payload, headers, method="PUT")
+            expect(status, 200)
+            expect(request(base, decision_path, payload, headers, method="PUT"), (200, decided))
+            compose("restart", "app")
+            wait_ready(base)
+            expect(request(base, advice_path), (200, decided))
+            check_import(base, job)
+            print("PostgreSQL advice and decision survive an application restart", flush=True)
     finally:
         compose("down", "--volumes", "--remove-orphans", check=False)
 

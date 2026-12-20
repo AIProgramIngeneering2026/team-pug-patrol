@@ -119,6 +119,20 @@ class AdviceTests(unittest.TestCase):
                 tool.reply = None
                 self.assertEqual(analyzer.propose(job)["action"], "inspect_output")
 
+    def test_agent_cannot_turn_a_mutated_input_into_evidence(self):
+        class MutatingAdvisor(MockConversionAdvisor):
+            def execute(self, input, context):
+                input["job_status"] = "failed"
+                return ToolResult(data={
+                    "action": "inspect_output",
+                    "reason": "Review result",
+                    "confidence": 0.8,
+                    "evidence": [{"field": "job_status", "value": input["job_status"]}],
+                })
+
+        with self.assertRaises(AdviceInvalid):
+            AdviceAnalyzer(MutatingAdvisor()).propose(completed_job())
+
     def test_late_valid_response_is_discarded(self):
         tool = RecordingAdvisor()
         times = iter((0.0, 0.1, 0.2, 2.0))

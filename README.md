@@ -46,6 +46,42 @@ python -m service --db jobs.sqlite3 --port 8080
 и `outputFormat: "html"`. Внешний режим принимает непустой Markdown до 400 000 байт.
 Контракт поставщика и регрессионный сценарий описаны в [docs/markdown-integration.md](docs/markdown-integration.md).
 
+## Совет оператору после конвертации
+
+Из чистого клона для демонстрации с локальным mock достаточно Python 3.10+.
+Запустите приложение с тестовой SQLite-базой:
+
+```powershell
+python -m service --db advice-demo.sqlite3
+```
+
+В другом терминале PowerShell создайте Job, запросите совет и запишите решение:
+
+```powershell
+$base = 'http://127.0.0.1:8080'
+$source = Invoke-RestMethod "$base/files?name=demo.txt" -Method Post `
+    -ContentType 'application/octet-stream' -Body ([Text.Encoding]::UTF8.GetBytes('Demo'))
+$job = Invoke-RestMethod "$base/jobs" -Method Post -ContentType 'application/json' `
+    -Headers @{ 'Idempotency-Key' = [guid]::NewGuid().ToString() } `
+    -Body (@{fileId=$source.fileId; operations=@('convert_format'); outputFormat='html'} | ConvertTo-Json)
+$path = "$base/jobs/$($job.id)/advice"
+$advice = Invoke-RestMethod $path -Method Post
+$decision = @{ choice='accept'; comment='Проверю выходной файл' } | ConvertTo-Json
+Invoke-RestMethod "$path/$($advice.id)/decision" -Method Put `
+    -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($decision))
+Invoke-RestMethod $path
+```
+
+Последний GET возвращает предложение и решение с серверным временем.
+Остановите сервер клавишами Ctrl+C и запустите с тем же файлом БД, чтобы
+проверить сохранённое решение. Для PostgreSQL можно использовать
+`docker compose up --build --wait`.
+
+Точечно: `python -m unittest tests.test_advice tests.test_advice_api`.
+Полный прогон CI включает прежние и новые тесты, а проверка Compose проверяет
+сохранение решения после перезапуска. [Контракт](docs/advice-contract.md) и
+[пример журнала и проверки миграции](docs/advice-verification.md).
+
 ## Запуск тестов — одна команда
 
 Формат событий Job, связь запросов по `X-Correlation-ID` и пример диагностики
