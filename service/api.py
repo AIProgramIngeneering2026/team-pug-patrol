@@ -17,7 +17,7 @@ from core.tools import CalculateStatisticsTool, ConvertFormatTool, ExtractTextTo
 
 from .contract import BINARY, CREATE, JSON, ROUTES
 from .markdown import MarkdownContractError, MarkdownRenderer, MarkdownUnavailable
-from .storage import SQLiteFileStorage, SQLiteJobRepository, migrate, transaction
+from .storage import SQLiteDatabase, SQLiteFileStorage, SQLiteJobRepository
 
 LOG = logging.getLogger(__name__)
 ERRORS = {cls.code: cls.http_status for cls in ToolError.__subclasses__()}
@@ -296,7 +296,13 @@ class Handler(BaseHTTPRequestHandler):
             except InvalidInput as exc:
                 raise core_error(exc.code, 400, exc.field) from None
             body = self._body(body_spec)
-            with transaction(self.server.database, write=method == "POST") as db:
+            if operation == "liveness":
+                return 200, {"status": "alive"}
+            if operation == "readiness":
+                if self.server.database.ready():
+                    return 200, {"status": "ready"}
+                raise ApiError(503, "DATABASE_UNAVAILABLE", "Database is unavailable")
+            with self.server.database.transaction(write=method == "POST") as db:
                 pipeline = Pipeline(db, self.server.registry, correlation_id=self.correlation_id)
                 try:
                     return getattr(pipeline, operation)(arguments, body)
@@ -330,15 +336,21 @@ def unique_object(pairs):
     return value
 
 
-def make_server(database, port=8080, *, markdown_url=None):
+def make_server(database, port=8080, *, host="127.0.0.1", markdown_url=None):
     registry = Registry()
     renderer = MarkdownRenderer(markdown_url) if markdown_url else None
     for tool in (ExtractTextTool(), CalculateStatisticsTool(), ConvertFormatTool(renderer)):
         registry.register(tool)
-    migrate(database)
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    if isinstance(database, str) and database.startswith(("postgresql://", "postgres://")):
+        from .postgres import PostgresDatabase
+
+        database = PostgresDatabase(database)
+    else:
+        database = SQLiteDatabase(database)
+    database.migrate()
+    server = ThreadingHTTPServer((host, port), Handler)
     try:
-        with transaction(database, write=True) as db:
+        with database.transaction(write=True) as db:
             pipeline = Pipeline(db, registry)
             pipeline.dispatcher.recover_interrupted()
             pipeline.jobs.flush()

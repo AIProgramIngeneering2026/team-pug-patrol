@@ -18,3 +18,14 @@ jobs:
       - run: python -m pip install coverage==7.10.7
       - run: python -m coverage run --branch --source=core,service -m unittest discover -s tests -t .
       - run: python -m coverage report -m --fail-under=80
+
+  compose:
+    name: PostgreSQL and Compose smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m scripts.verify_deployment

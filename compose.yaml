@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pug_patrol}
+      POSTGRES_USER: ${POSTGRES_USER:-pug_patrol}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://db/${POSTGRES_DB:-pug_patrol}
+      PGUSER: ${POSTGRES_USER:-pug_patrol}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-local-demo-password}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health/ready', timeout=4).close()"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+volumes:
+  pgdata:
